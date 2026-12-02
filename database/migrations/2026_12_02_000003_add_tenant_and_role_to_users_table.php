@@ -13,6 +13,7 @@ return new class extends Migration {
             $table->unsignedBigInteger('role_id')->nullable()->after('tenant_id');
             $table->enum('status', ['active', 'disabled'])->default('active');
             $table->unique(['tenant_id', 'email']);
+            $table->unique(['tenant_id', 'id']);
             $table->foreign(['tenant_id', 'role_id'])
                 ->references(['tenant_id', 'id'])->on('roles')
                 ->restrictOnDelete();
@@ -23,6 +24,7 @@ return new class extends Migration {
     {
         Schema::table('users', function (Blueprint $table) {
             $table->dropForeign(['tenant_id', 'role_id']);
+            $table->dropUnique(['tenant_id', 'id']);
             $table->dropUnique(['tenant_id', 'email']);
             $table->dropConstrainedForeignId('tenant_id');
             $table->dropColumn(['role_id', 'status']);

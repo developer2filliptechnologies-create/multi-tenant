@@ -1,8 +1,8 @@
-# Laravel 11 – Tenant / User / Role / Ticket Access Control
+# Laravel 11 Tenant Access Control API
 
-This is a starter implementation for the access model and matrix. It uses a signed JWT
-(`firebase/php-jwt`) so the token explicitly carries `sub` (user ID), `tenant_id`, and
-`role`.
+This Laravel 11 API source bundle implements tenant-scoped authentication, role
+permissions, ticket operations, and append-only audit logging. Signed JWTs
+(`firebase/php-jwt`) carry `sub` (user ID), `tenant_id`, and `role`.
 
 ## 1. Install
 
@@ -10,8 +10,9 @@ This is a starter implementation for the access model and matrix. It uses a sign
 composer require firebase/php-jwt
 ```
 
-Copy the supplied files into the matching locations in your Laravel 11 project.
-Back up your existing `routes/api.php` and `app/Models/User.php` before merging changes.
+Merge these files into a Laravel 11 application with the default users table.
+Back up existing routes and models before merging. The checkout contains the
+application source and feature tests, not a complete Laravel framework skeleton.
 
 Add to `.env`:
 
@@ -38,19 +39,22 @@ php artisan migrate
 php artisan db:seed --class=TenantAccessSeeder
 ```
 
-The seeder creates a demo tenant and an owner account:
-- Email: `owner@example.test`
-- Password: `ChangeMe123!`
+The seeder creates three active tenants (`demo-company`, `northwind`, and
+`contoso`) and an owner, agent, and viewer in each. For example:
+- Owner: `owner@demo-company.example.test`
+- Agent: `agent@demo-company.example.test`
+- Viewer: `viewer@demo-company.example.test`
+- Password for each seeded account: `ChangeMe123!`
 
-Change this password immediately and remove/replace the demo seeder for production.
+Change these passwords immediately and replace the demo seeder for production.
 
 ## 3. Routes
 
 The included `routes/api.php` defines:
 - `POST /api/login`
 - `GET /api/me`
-- ticket read/create/close/reassign endpoints
-- `GET /api/audit-logs` (placeholder response; connect it to a real audit table)
+- tenant-scoped ticket read/create/update/close/reassign endpoints
+- owner-only `GET /api/audit-logs`
 
 If your project already has API routes, merge these definitions rather than overwriting
 your existing routes.
@@ -63,8 +67,9 @@ your existing routes.
   user and confirms the token tenant and role still match the database.
 - All ticket queries are tenant-scoped. Never accept tenant ID from request input as
   the source of authorization.
-- The audit endpoint is intentionally a stub. Add an audit log table and query it
-  using the authenticated tenant ID before using it in production.
+- Ticket close and reassignment events are recorded in the same transaction as
+  their ticket changes. Audit records are tenant-scoped and form a SHA-256 hash
+  chain; the Eloquent model rejects updates and deletes.
 - Add rate limiting to login, password reset and sensitive endpoints.
 - Use a proper password reset flow and account provisioning process.
 - For multiple tenants per user, replace `users.tenant_id`/`role_id` with a
@@ -72,10 +77,12 @@ your existing routes.
 
 ## 5. Test
 
-Run:
+From the Laravel 11 application containing these files, run:
 
 ```bash
-php artisan migrate:fresh --seed
+php artisan migrate
+php artisan db:seed --class=TenantAccessSeeder
+php artisan test
 php artisan route:list --path=api
 ```
 
@@ -84,7 +91,7 @@ Example login:
 ```bash
 curl -X POST http://localhost:8000/api/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"owner@example.test","password":"ChangeMe123!"}'
+  -d '{"email":"owner@demo-company.example.test","password":"ChangeMe123!"}'
 ```
 
 Use the returned token:

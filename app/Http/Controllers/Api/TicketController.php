@@ -3,9 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Ticket;
-use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class TicketController extends Controller
@@ -46,10 +47,38 @@ class TicketController extends Controller
         return response()->json($ticket, 201);
     }
 
+    public function update(Request $request, int $id)
+    {
+        $validated = $request->validate([
+            'subject' => ['sometimes', 'required', 'string', 'max:200'],
+            'description' => ['sometimes', 'nullable', 'string'],
+        ]);
+
+        $ticket = $this->tenantTicket($request, $id);
+        $ticket->update($validated);
+
+        return response()->json($ticket->fresh());
+    }
+
     public function close(Request $request, int $id)
     {
-        $ticket = $this->tenantTicket($request, $id);
-        $ticket->update(['status' => 'closed']);
+        $user = $request->attributes->get('auth_user');
+
+        $ticket = DB::transaction(function () use ($request, $id, $user): Ticket {
+            $ticket = $this->tenantTicket($request, $id, true);
+            $oldValues = ['status' => $ticket->status];
+            $ticket->update(['status' => 'closed']);
+
+            AuditLog::append(
+                $user,
+                $ticket,
+                'ticket.closed',
+                $oldValues,
+                ['status' => $ticket->status]
+            );
+
+            return $ticket;
+        });
 
         return response()->json($ticket->fresh());
     }
@@ -67,16 +96,36 @@ class TicketController extends Controller
             ],
         ]);
 
-        $ticket = $this->tenantTicket($request, $id);
-        $ticket->update(['assigned_to' => $validated['assigned_to']]);
+        $user = $request->attributes->get('auth_user');
+
+        $ticket = DB::transaction(function () use ($request, $id, $validated, $user): Ticket {
+            $ticket = $this->tenantTicket($request, $id, true);
+            $oldValues = ['assigned_to' => $ticket->assigned_to];
+            $ticket->update(['assigned_to' => $validated['assigned_to']]);
+
+            AuditLog::append(
+                $user,
+                $ticket,
+                'ticket.reassigned',
+                $oldValues,
+                ['assigned_to' => $ticket->assigned_to]
+            );
+
+            return $ticket;
+        });
 
         return response()->json($ticket->fresh());
     }
 
-    private function tenantTicket(Request $request, int $id): Ticket
+    private function tenantTicket(Request $request, int $id, bool $lockForUpdate = false): Ticket
     {
-        $ticket = Ticket::where('tenant_id', $request->attributes->get('tenant_id'))
-            ->find($id);
+        $query = Ticket::where('tenant_id', $request->attributes->get('tenant_id'));
+
+        if ($lockForUpdate) {
+            $query->lockForUpdate();
+        }
+
+        $ticket = $query->find($id);
 
         abort_unless($ticket, 404, 'Ticket not found.');
 

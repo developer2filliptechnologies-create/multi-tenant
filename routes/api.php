@@ -18,6 +18,8 @@ Route::middleware([AuthenticateTenantToken::class])->group(function () {
         ->middleware(RequirePermission::class . ':ticket.read');
     Route::post('/tickets', [TicketController::class, 'store'])
         ->middleware(RequirePermission::class . ':ticket.create');
+    Route::patch('/tickets/{id}', [TicketController::class, 'update'])
+        ->middleware(RequirePermission::class . ':ticket.update');
     Route::post('/tickets/{id}/close', [TicketController::class, 'close'])
         ->middleware(RequirePermission::class . ':ticket.close');
     Route::post('/tickets/{id}/reassign', [TicketController::class, 'reassign'])

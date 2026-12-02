@@ -12,29 +12,37 @@ class TenantAccessSeeder extends Seeder
 {
     public function run(): void
     {
-        $tenant = Tenant::firstOrCreate(
-            ['slug' => 'demo-company'],
-            ['name' => 'Demo Company', 'status' => 'active']
-        );
+        $tenants = [
+            'demo-company' => 'Demo Company',
+            'northwind' => 'Northwind Support',
+            'contoso' => 'Contoso Services',
+        ];
 
-        foreach (['owner', 'agent', 'viewer'] as $name) {
-            Role::firstOrCreate([
-                'tenant_id' => $tenant->id,
-                'name' => $name,
-            ]);
+        foreach ($tenants as $slug => $name) {
+            $tenant = Tenant::updateOrCreate(
+                ['slug' => $slug],
+                ['name' => $name, 'status' => 'active']
+            );
+
+            foreach (['owner', 'agent', 'viewer'] as $roleName) {
+                $role = Role::firstOrCreate([
+                    'tenant_id' => $tenant->id,
+                    'name' => $roleName,
+                ]);
+
+                User::updateOrCreate(
+                    [
+                        'tenant_id' => $tenant->id,
+                        'email' => $roleName . '@' . $slug . '.example.test',
+                    ],
+                    [
+                        'name' => ucfirst($roleName) . ' - ' . $name,
+                        'role_id' => $role->id,
+                        'password' => Hash::make('ChangeMe123!'),
+                        'status' => 'active',
+                    ]
+                );
+            }
         }
-
-        $ownerRole = Role::where('tenant_id', $tenant->id)
-            ->where('name', 'owner')->firstOrFail();
-
-        User::updateOrCreate(
-            ['tenant_id' => $tenant->id, 'email' => 'owner@example.test'],
-            [
-                'name' => 'Demo Owner',
-                'role_id' => $ownerRole->id,
-                'password' => Hash::make('ChangeMe123!'),
-                'status' => 'active',
-            ]
-        );
     }
 }

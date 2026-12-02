@@ -6,11 +6,11 @@ final class RolePermissions
 {
     private const MATRIX = [
         'owner' => [
-            'ticket.read', 'ticket.create', 'ticket.close',
+            'ticket.read', 'ticket.create', 'ticket.update', 'ticket.close',
             'ticket.reassign', 'audit.read',
         ],
         'agent' => [
-            'ticket.read', 'ticket.create', 'ticket.close', 'ticket.reassign',
+            'ticket.read', 'ticket.create', 'ticket.update', 'ticket.close', 'ticket.reassign',
         ],
         'viewer' => ['ticket.read'],
     ];

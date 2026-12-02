@@ -23,4 +23,9 @@ class Tenant extends Model
     {
         return $this->hasMany(Ticket::class);
     }
+
+    public function auditLogs(): HasMany
+    {
+        return $this->hasMany(AuditLog::class);
+    }
 }
